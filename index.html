@@ -1,18 +1,558 @@
 <!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Cartographie interactive des acteurs français non étatiques de l'intelligence économique - 27 acteurs répartis en 5 familles" />
-    <meta name="author" content="Augustin de Colnet" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cartographie IE France - Acteurs non étatiques</title>
+    <meta name="description" content="Cartographie interactive des acteurs français non étatiques de l'intelligence économique - 27 acteurs répartis en 5 familles">
+    <meta name="author" content="Augustin de Colnet">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  </head>
-  <body>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body, #root { width: 100%; height: 100%; overflow: hidden; }
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(100,100,100,0.4); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100,100,100,0.6); }
+        input::placeholder { color: #6B7280; }
+        @media (max-width: 768px) {
+            .desktop-only { display: none !important; }
+        }
+        @media (min-width: 769px) {
+            .mobile-only { display: none !important; }
+        }
+    </style>
+</head>
+<body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+    <script type="text/babel">
+const { useState, useRef, useCallback, useEffect } = React;
+
+const data = {
+    metadata: { author: "Augustin de Colnet", date: "Février 2026" },
+    categories: [
+        {
+            id: 'media', name: 'Médias / Presse spécialisée / Blogs', shortName: 'Médias & Presse', color: '#00D4AA', icon: '📰',
+            entities: [
+                { id: 'indigo', name: 'Indigo Publications', description: "Spécialisés dans l'information à forte valeur ajoutée.", employees: '93 personnes', president: 'Quentin Botbol', year: '1981', website: 'https://www.indigo.fr/' },
+                { id: 'intelligence-online', name: 'Intelligence Online', description: "Publication numérique consacrée aux services de renseignement d'État.", employees: '16 personnes', president: 'Antoine Izambard', year: '1981', website: 'https://www.intelligenceonline.fr/' },
+                { id: 'la-lettre', name: 'La Lettre', description: "Quotidien d'enquête numérique sur la politique et les entreprises.", employees: '15 personnes', president: 'Octave Bonnaud', year: '1978', website: 'https://www.lalettre.fr/' },
+                { id: 'souveraine-tech', name: 'Souveraine Tech', description: 'Actualité de la souveraineté technologique.', employees: '2 personnes', president: 'Bertrand Leblanc-Barbedienne', year: '2020', website: 'https://souveraine.tech/', social: 'LinkedIn: 43k' },
+                { id: 'portail-ie', name: "Portail de l'IE", description: 'Base de connaissance IE et veille en temps réel.', employees: '~20 personnes', president: 'Maxime Mercier', year: '2010', website: 'https://www.portail-ie.fr/' },
+                { id: 'veillemag', name: 'Veille Magazine', description: "Presse indépendante sur l'information stratégique.", president: 'Jacqueline Sala', year: '1996', website: 'https://www.veillemag.com/' },
+                { id: 'france24', name: 'France 24 - Aux avant-postes', description: "Émission sur la guerre et l'IE.", president: 'Ali Laïdi', year: '2025', website: 'https://www.france24.com/' },
+                { id: 'r2ie', name: 'R2IE', description: "Revue internationale d'intelligence économique.", employees: '40 personnes', president: 'Christian Marcon', year: '2009', website: 'https://www.r2ie.org/' },
+                { id: 'les-echos', name: 'Les Echos - Anne Drif', description: 'Journaliste spécialisée IE.', president: 'Anne Drif', website: 'https://www.lesechos.fr/' }
+            ]
+        },
+        {
+            id: 'federations', name: 'Fédérations / associations professionnelles', shortName: 'Fédérations pro', color: '#FF6B9D', icon: '🏛️',
+            entities: [
+                { id: 'synfie', name: 'Synfie', description: "Syndicat français de l'intelligence économique.", employees: '~140 adhérents', president: 'François Jeanne-Beylot', year: '2010', website: 'https://www.synfie.fr/', note: "Regroupe consultants, experts et praticiens de l'IE" },
+                { id: 'cdse', name: 'Commission IE du CDSE', description: 'Cercle des directions de la sécurité des entreprises.', employees: '~30 membres actifs', year: '2007', website: 'https://www.cdse.fr/' },
+                { id: 'medef', name: 'Commission souveraineté Medef', description: 'Commission sur la souveraineté et sécurité économique des entreprises.', employees: '190 personnes', president: 'Martine Marandel', website: 'https://www.medef.com/' },
+                { id: 'cisp-3af', name: 'CISP - 3AF', description: "Comité IE stratégique et prospective de l'association aéronautique.", employees: '~70 membres', president: 'Pierre Wroblewski', website: 'https://www.3af.fr/' },
+                { id: 'eden-cluster', name: 'Commission IE Eden Cluster', description: "Cluster européen de la défense et de l'énergie.", website: 'https://www.eden-cluster.eu/' },
+                { id: 'onarp', name: 'Onarp - Département IE', description: 'Organisation nationale des acteurs du renseignement privé.', employees: '313 membres', president: 'Olivier G. & Carole Frémy', year: '2015', website: 'https://www.onarp.fr/', note: "Structuration de la filière renseignement privé en France" }
+            ]
+        },
+        {
+            id: 'alumni', name: "Associations d'anciens auditeurs ou actuels", shortName: 'Anciens auditeurs', color: '#FFB84D', icon: '🎓',
+            entities: [
+                { id: 'aaie-ihedn', name: 'AAIE-Ihedn', description: "Association des auditeurs en IE de l'Ihedn.", employees: '300 personnes', president: 'Guillaume Stevens Chadelas', year: '1997', website: 'https://www.aaie-ihedn.fr/', note: "Plus ancienne association française dédiée à l'IE" },
+                { id: 'jeunes-ihedn', name: 'Comité risques et IE - Jeunes Ihedn', description: "Comité d'études sur les risques et l'IE.", employees: '~120 personnes', president: 'Lorène Duchet', website: 'https://www.jeunes-ihedn.org/' },
+                { id: 'ihemi', name: 'Commission PE IE - Ihemi', description: "Commission protection des entreprises et IE de l'Ihemi.", employees: '~50 personnes', president: 'Jérôme Bondu', website: 'https://www.ihemi.fr/' },
+                { id: 'hec-alumni', name: 'Club IE HEC Alumni', description: "Club d'IE des anciens HEC.", employees: '1 100 adhérents', president: 'Jean Sanchez', website: 'https://www.hecalumni.fr/', note: "Réseau d'influence majeur dans les grandes entreprises" }
+            ]
+        },
+        {
+            id: 'think-tanks', name: 'Think tanks', shortName: 'Think tanks', color: '#A855F7', icon: '💡',
+            entities: [
+                { id: 'cercle-k2', name: 'Groupe IE & RSE - Cercle K2', description: "Think tank sur l'IE et la responsabilité sociale.", employees: '8 personnes', president: 'Jean-Claude Javillier', website: 'https://cercle-k2.fr/', note: "Pont entre IE et développement durable" },
+                { id: 'choiseul', name: 'Choiseul Souveraineté', description: "Plateforme sur la souveraineté de l'Institut Choiseul.", employees: '~30 entreprises sponsors', website: 'https://choiseul.info/', note: "Influence auprès des décideurs économiques" }
+            ]
+        },
+        {
+            id: 'ecosystems', name: "Autres écosystèmes de l'intelligence économique", shortName: 'Écosystèmes IE', color: '#3B82F6', icon: '🌐',
+            entities: [
+                { id: 'cr451', name: 'Centre de recherche 451', description: "Centre de recherche sur l'IE et la guerre économique.", employees: '15 personnes', president: 'Christian Harbulot', year: '2016', website: 'https://www.cr451.fr/', note: "Héritier intellectuel de l'EGE" },
+                { id: 'academie-ie', name: "Académie de l'IE", description: "Académie dédiée à la promotion de l'IE.", employees: '56 personnes', president: 'Philippe Clerc', year: '2010', website: 'https://academie-ie.org/' },
+                { id: 'oief', name: 'OIEF', description: "Observatoire de l'IE français.", employees: '11 experts', president: 'Alexandre Medvedowsky', year: '2020', website: 'https://oief.fr/', note: "Veille sur les politiques publiques d'IE" },
+                { id: 'epge', name: 'EPGE', description: 'École de pensée sur la guerre économique.', employees: '11 personnes', president: 'Arnaud de Morgny', year: '2019', website: 'https://www.epge.fr/' },
+                { id: 'reconstruire', name: 'Collectif Reconstruire', description: "Collectif pour la reconstruction de l'appareil productif.", employees: '12 personnes', president: 'Maxime Renahy', year: '2020', website: 'https://collectif-reconstruire.fr/' },
+                { id: 'aifie', name: 'Aifie', description: "Association internationale francophone d'IE.", employees: '32 personnes', president: 'Philippe Clerc', year: '2004', website: 'https://aifie.org/', note: "Rayonnement de l'IE française dans la francophonie" },
+                { id: 'iesf', name: 'Comité IES - IESF', description: "Comité IE stratégique des ingénieurs et scientifiques.", employees: '15 personnes', president: 'Jean Goursaud', website: 'https://www.iesf.fr/' }
+            ]
+        }
+    ]
+};
+
+function IEMap() {
+    const [darkMode, setDarkMode] = useState(true);
+    const [selectedEntity, setSelectedEntity] = useState(null);
+    const [hoveredEntity, setHoveredEntity] = useState(null);
+    const [hoveredCategory, setHoveredCategory] = useState(null);
+    const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
+    const [isPanning, setIsPanning] = useState(false);
+    const [startPan, setStartPan] = useState({ x: 0, y: 0 });
+    const [searchQuery, setSearchQuery] = useState('');
+    const [showSearch, setShowSearch] = useState(false);
+    const [showLegend, setShowLegend] = useState(false);
+    const containerRef = useRef(null);
+
+    const baseWidth = 1200;
+    const baseHeight = 700;
+    const centerX = baseWidth / 2;
+    const centerY = baseHeight / 2;
+    const categoryRadius = 140;
+    const entityRadius = 300;
+
+    const theme = {
+        bg: darkMode ? '#0D0D1A' : '#F0F4F8',
+        bgGradient: darkMode ? 'radial-gradient(ellipse at center, #151528 0%, #0D0D1A 100%)' : 'radial-gradient(ellipse at center, #FFFFFF 0%, #E8EDF2 100%)',
+        text: darkMode ? '#E8E8F0' : '#1A1A2E',
+        textMuted: darkMode ? '#6B7280' : '#6B7280',
+        cardBg: darkMode ? 'rgba(20, 20, 40, 0.98)' : 'rgba(255, 255, 255, 0.98)',
+        cardBorder: darkMode ? 'rgba(0, 212, 170, 0.3)' : 'rgba(0, 0, 0, 0.1)',
+        line: darkMode ? '#1E3A5F' : '#CBD5E1',
+        nodeBg: darkMode ? '#1A1A2E' : '#FFFFFF',
+        nodeStroke: darkMode ? '#2D3748' : '#E2E8F0'
+    };
+
+    const getCategoryPosition = (index, total) => {
+        const angle = (index * 2 * Math.PI) / total - Math.PI / 2;
+        return { x: centerX + Math.cos(angle) * categoryRadius, y: centerY + Math.sin(angle) * categoryRadius };
+    };
+
+    const getEntityPosition = (catIndex, entityIndex, totalEntities, totalCategories) => {
+        const catAngle = (catIndex * 2 * Math.PI) / totalCategories - Math.PI / 2;
+        const spreadAngle = (2 * Math.PI) / totalCategories * 0.85;
+        const startAngle = catAngle - spreadAngle / 2;
+        const entityAngle = totalEntities > 1 ? startAngle + (entityIndex * spreadAngle) / (totalEntities - 1) : catAngle;
+        const radiusOffset = (entityIndex % 3) * 18 - 18;
+        return { x: centerX + Math.cos(entityAngle) * (entityRadius + radiusOffset), y: centerY + Math.sin(entityAngle) * (entityRadius + radiusOffset) };
+    };
+
+    const handleWheel = useCallback((e) => {
+        e.preventDefault();
+        setTransform(prev => ({ ...prev, scale: Math.min(Math.max(prev.scale * (e.deltaY > 0 ? 0.9 : 1.1), 0.3), 3) }));
+    }, []);
+
+    const handleMouseDown = useCallback((e) => {
+        if (e.target.closest('.no-pan')) return;
+        setIsPanning(true);
+        setStartPan({ x: e.clientX - transform.x, y: e.clientY - transform.y });
+    }, [transform]);
+
+    const handleMouseMove = useCallback((e) => {
+        if (!isPanning) return;
+        setTransform(prev => ({ ...prev, x: e.clientX - startPan.x, y: e.clientY - startPan.y }));
+    }, [isPanning, startPan]);
+
+    const handleMouseUp = useCallback(() => setIsPanning(false), []);
+
+    const handleTouchStart = useCallback((e) => {
+        if (e.target.closest('.no-pan')) return;
+        if (e.touches.length === 1) {
+            setIsPanning(true);
+            setStartPan({ x: e.touches[0].clientX - transform.x, y: e.touches[0].clientY - transform.y });
+        }
+    }, [transform]);
+
+    const handleTouchMove = useCallback((e) => {
+        if (!isPanning || e.touches.length !== 1) return;
+        setTransform(prev => ({ ...prev, x: e.touches[0].clientX - startPan.x, y: e.touches[0].clientY - startPan.y }));
+    }, [isPanning, startPan]);
+
+    const handleTouchEnd = useCallback(() => setIsPanning(false), []);
+
+    const resetView = () => setTransform({ x: 0, y: 0, scale: 1 });
+    const zoomIn = () => setTransform(prev => ({ ...prev, scale: Math.min(prev.scale * 1.3, 3) }));
+    const zoomOut = () => setTransform(prev => ({ ...prev, scale: Math.max(prev.scale / 1.3, 0.3) }));
+
+    useEffect(() => {
+        const container = containerRef.current;
+        if (container) {
+            container.addEventListener('wheel', handleWheel, { passive: false });
+            return () => container.removeEventListener('wheel', handleWheel);
+        }
+    }, [handleWheel]);
+
+    const filteredData = searchQuery
+        ? { ...data, categories: data.categories.map(cat => ({ ...cat, entities: cat.entities.filter(e => 
+            e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (e.description && e.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            (e.president && e.president.toLowerCase().includes(searchQuery.toLowerCase()))
+          ) })).filter(cat => cat.entities.length > 0) }
+        : data;
+
+    const totalCategories = data.categories.length;
+    const totalEntities = data.categories.reduce((sum, cat) => sum + cat.entities.length, 0);
+
+    const buttonStyle = {
+        background: darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
+        border: 'none',
+        borderRadius: '8px',
+        padding: '8px 12px',
+        color: theme.text,
+        cursor: 'pointer',
+        fontSize: '0.85rem',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minWidth: '44px',
+        minHeight: '44px'
+    };
+
+    return (
+        <div style={{ width: '100%', height: '100%', minHeight: '100vh', background: theme.bgGradient, fontFamily: 'Inter, system-ui, sans-serif', color: theme.text, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <header style={{ padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${theme.line}`, background: darkMode ? 'rgba(13,13,26,0.95)' : 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', zIndex: 100, flexShrink: 0 }}>
+                <div>
+                    <h1 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
+                        <span style={{ color: '#00D4AA' }}>Cartographie</span> des acteurs de l'IE
+                    </h1>
+                    <p style={{ margin: '2px 0 0', fontSize: '0.7rem', color: theme.textMuted }}>
+                        {totalEntities} acteurs · {totalCategories} familles · Février 2026
+                    </p>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                    <button onClick={() => setShowSearch(!showSearch)} className="no-pan" style={buttonStyle}>🔍</button>
+                    <button onClick={() => setShowLegend(!showLegend)} className="no-pan" style={buttonStyle}>📊</button>
+                    <button onClick={() => setDarkMode(!darkMode)} className="no-pan" style={buttonStyle}>{darkMode ? '☀️' : '🌙'}</button>
+                </div>
+            </header>
+
+            {showSearch && (
+                <div style={{ padding: '8px 16px', background: darkMode ? 'rgba(13,13,26,0.95)' : 'rgba(255,255,255,0.95)', borderBottom: `1px solid ${theme.line}` }}>
+                    <input
+                        type="text"
+                        placeholder="Rechercher un acteur, dirigeant..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="no-pan"
+                        style={{
+                            width: '100%',
+                            background: darkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
+                            border: `1px solid ${theme.line}`,
+                            borderRadius: '8px',
+                            padding: '10px 14px',
+                            color: theme.text,
+                            fontSize: '0.9rem',
+                            outline: 'none'
+                        }}
+                    />
+                </div>
+            )}
+
+            {showLegend && (
+                <div style={{ padding: '10px 16px', background: darkMode ? 'rgba(13,13,26,0.98)' : 'rgba(255,255,255,0.98)', borderBottom: `1px solid ${theme.line}`, display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
+                    {data.categories.map(cat => (
+                        <div
+                            key={cat.id}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '5px 10px',
+                                background: hoveredCategory === cat.id ? `${cat.color}30` : darkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
+                                borderRadius: '16px',
+                                cursor: 'pointer',
+                                border: hoveredCategory === cat.id ? `1px solid ${cat.color}` : '1px solid transparent',
+                                transition: 'all 0.2s'
+                            }}
+                            onClick={() => setHoveredCategory(hoveredCategory === cat.id ? null : cat.id)}
+                        >
+                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: cat.color }} />
+                            <span style={{ fontSize: '0.7rem', fontWeight: '500' }}>{cat.icon} {cat.shortName}</span>
+                            <span style={{ fontSize: '0.65rem', color: theme.textMuted }}>({cat.entities.length})</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            <div
+                ref={containerRef}
+                style={{ flex: 1, position: 'relative', cursor: isPanning ? 'grabbing' : 'grab', overflow: 'hidden' }}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+            >
+                <svg
+                    viewBox={`0 0 ${baseWidth} ${baseHeight}`}
+                    style={{
+                        width: '100%',
+                        height: '100%',
+                        transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+                        transformOrigin: 'center center',
+                        transition: isPanning ? 'none' : 'transform 0.1s ease-out'
+                    }}
+                >
+                    <defs>
+                        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+                            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                        </filter>
+                        <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+                            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                        </filter>
+                    </defs>
+                    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                        <path d="M 40 0 L 0 0 0 40" fill="none" stroke={theme.line} strokeWidth="0.5" strokeOpacity="0.3"/>
+                    </pattern>
+                    <rect width="100%" height="100%" fill="url(#grid)" />
+
+                    {/* Lines from center to categories */}
+                    {filteredData.categories.map((cat, i) => {
+                        const pos = getCategoryPosition(i, totalCategories);
+                        return (
+                            <line
+                                key={`cl-${cat.id}`}
+                                x1={centerX}
+                                y1={centerY}
+                                x2={pos.x}
+                                y2={pos.y}
+                                stroke={hoveredCategory === cat.id ? cat.color : theme.line}
+                                strokeWidth={hoveredCategory === cat.id ? 2 : 1}
+                                strokeDasharray={hoveredCategory === cat.id ? "none" : "4,4"}
+                                style={{ transition: 'all 0.3s' }}
+                            />
+                        );
+                    })}
+
+                    {/* Lines from categories to entities */}
+                    {filteredData.categories.map((cat, ci) => {
+                        const catPos = getCategoryPosition(ci, totalCategories);
+                        return cat.entities.map((entity, ei) => {
+                            const ePos = getEntityPosition(ci, ei, cat.entities.length, totalCategories);
+                            const isH = hoveredEntity === entity.id || hoveredCategory === cat.id;
+                            return (
+                                <line
+                                    key={`el-${entity.id}`}
+                                    x1={catPos.x}
+                                    y1={catPos.y}
+                                    x2={ePos.x}
+                                    y2={ePos.y}
+                                    stroke={isH ? cat.color : theme.line}
+                                    strokeWidth={isH ? 2 : 1}
+                                    strokeOpacity={isH ? 0.8 : 0.4}
+                                    style={{ transition: 'all 0.2s' }}
+                                />
+                            );
+                        });
+                    })}
+
+                    {/* Central node */}
+                    <g>
+                        <circle cx={centerX} cy={centerY} r={45} fill={theme.nodeBg} stroke="#00D4AA" strokeWidth="3" filter="url(#glow)" />
+                        <circle cx={centerX} cy={centerY} r={36} fill="none" stroke="#00D4AA" strokeWidth="1" strokeOpacity="0.3" />
+                        <text x={centerX} y={centerY - 5} textAnchor="middle" fill={theme.text} fontSize="11" fontWeight="600">Intelligence</text>
+                        <text x={centerX} y={centerY + 9} textAnchor="middle" fill={theme.text} fontSize="11" fontWeight="600">économique</text>
+                    </g>
+
+                    {/* Category nodes */}
+                    {filteredData.categories.map((cat, i) => {
+                        const pos = getCategoryPosition(i, totalCategories);
+                        const isH = hoveredCategory === cat.id;
+                        return (
+                            <g
+                                key={cat.id}
+                                style={{ cursor: 'pointer' }}
+                                onMouseEnter={() => setHoveredCategory(cat.id)}
+                                onMouseLeave={() => setHoveredCategory(null)}
+                                className="no-pan"
+                            >
+                                <circle
+                                    cx={pos.x}
+                                    cy={pos.y}
+                                    r={isH ? 34 : 30}
+                                    fill={theme.nodeBg}
+                                    stroke={cat.color}
+                                    strokeWidth={isH ? 3 : 2}
+                                    filter={isH ? "url(#glow)" : "none"}
+                                    style={{ transition: 'all 0.2s' }}
+                                />
+                                <text x={pos.x} y={pos.y + 5} textAnchor="middle" fontSize="18">{cat.icon}</text>
+                                <foreignObject x={pos.x - 45} y={pos.y + 36} width="90" height="30">
+                                    <div style={{ textAlign: 'center', fontSize: '8px', fontWeight: '600', color: cat.color, lineHeight: 1.2 }}>{cat.shortName}</div>
+                                </foreignObject>
+                            </g>
+                        );
+                    })}
+
+                    {/* Entity nodes */}
+                    {filteredData.categories.map((cat, ci) => cat.entities.map((entity, ei) => {
+                        const pos = getEntityPosition(ci, ei, cat.entities.length, totalCategories);
+                        const isH = hoveredEntity === entity.id;
+                        const isS = selectedEntity?.id === entity.id;
+                        return (
+                            <g
+                                key={entity.id}
+                                style={{ cursor: 'pointer' }}
+                                onMouseEnter={() => setHoveredEntity(entity.id)}
+                                onMouseLeave={() => setHoveredEntity(null)}
+                                onClick={() => setSelectedEntity(entity)}
+                                className="no-pan"
+                            >
+                                <circle
+                                    cx={pos.x}
+                                    cy={pos.y}
+                                    r={isH || isS ? 22 : 18}
+                                    fill={theme.nodeBg}
+                                    stroke={isH || isS ? cat.color : theme.nodeStroke}
+                                    strokeWidth={isH || isS ? 2.5 : 1.5}
+                                    filter={isH || isS ? "url(#softGlow)" : "none"}
+                                    style={{ transition: 'all 0.15s' }}
+                                />
+                                <g transform={`translate(${pos.x - 6}, ${pos.y - 6})`}>
+                                    <rect x="1" y="3" width="10" height="8" fill="none" stroke={isH || isS ? cat.color : theme.textMuted} strokeWidth="1.2" rx="1"/>
+                                    <rect x="3" y="5" width="1.5" height="1.5" fill={isH || isS ? cat.color : theme.textMuted}/>
+                                    <rect x="7" y="5" width="1.5" height="1.5" fill={isH || isS ? cat.color : theme.textMuted}/>
+                                </g>
+                                <foreignObject x={pos.x - 38} y={pos.y + 24} width="76" height="26">
+                                    <div style={{ textAlign: 'center', fontSize: '6.5px', fontWeight: '500', color: isH || isS ? cat.color : theme.text, lineHeight: 1.15 }}>{entity.name}</div>
+                                </foreignObject>
+                            </g>
+                        );
+                    }))}
+                </svg>
+
+                {/* Zoom controls */}
+                <div style={{ position: 'absolute', bottom: '12px', right: '12px', display: 'flex', flexDirection: 'column', gap: '5px', zIndex: 50 }}>
+                    <button onClick={zoomIn} className="no-pan" style={{ ...buttonStyle, width: '40px', height: '40px', borderRadius: '50%', fontSize: '1.1rem', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>+</button>
+                    <button onClick={resetView} className="no-pan" style={{ ...buttonStyle, width: '40px', height: '40px', borderRadius: '50%', fontSize: '0.6rem', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>{Math.round(transform.scale * 100)}%</button>
+                    <button onClick={zoomOut} className="no-pan" style={{ ...buttonStyle, width: '40px', height: '40px', borderRadius: '50%', fontSize: '1.1rem', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>−</button>
+                </div>
+
+                {/* Instructions */}
+                <div className="desktop-only" style={{ position: 'absolute', bottom: '12px', left: '12px', background: theme.cardBg, border: `1px solid ${theme.cardBorder}`, borderRadius: '8px', padding: '6px 10px', fontSize: '0.6rem', color: theme.textMuted, backdropFilter: 'blur(10px)', lineHeight: 1.4 }}>
+                    <div>🖱️ Glisser pour déplacer</div>
+                    <div>🔍 Molette pour zoomer</div>
+                    <div>👆 Clic pour les détails</div>
+                </div>
+
+                {/* Detail panel */}
+                {selectedEntity && (() => {
+                    const category = data.categories.find(c => c.entities.some(e => e.id === selectedEntity.id));
+                    return (
+                        <div
+                            className="no-pan"
+                            style={{
+                                position: 'absolute',
+                                top: '12px',
+                                right: '12px',
+                                width: window.innerWidth < 768 ? 'calc(100% - 24px)' : '280px',
+                                maxHeight: 'calc(100% - 24px)',
+                                background: theme.cardBg,
+                                border: `1px solid ${theme.cardBorder}`,
+                                borderRadius: '14px',
+                                padding: '14px',
+                                zIndex: 200,
+                                backdropFilter: 'blur(20px)',
+                                boxShadow: darkMode ? '0 0 30px rgba(0,212,170,0.15)' : '0 15px 30px rgba(0,0,0,0.15)',
+                                overflow: 'auto'
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <span style={{ fontSize: '1.1rem' }}>{category.icon}</span>
+                                    <span style={{ padding: '3px 10px', background: `${category.color}20`, color: category.color, borderRadius: '10px', fontSize: '0.6rem', fontWeight: '600' }}>{category.shortName}</span>
+                                </div>
+                                <button
+                                    onClick={() => setSelectedEntity(null)}
+                                    style={{
+                                        background: darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
+                                        border: 'none',
+                                        color: theme.textMuted,
+                                        fontSize: '1.2rem',
+                                        cursor: 'pointer',
+                                        padding: '4px 10px',
+                                        borderRadius: '6px'
+                                    }}
+                                >×</button>
+                            </div>
+                            <h2 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: '600', color: theme.text, lineHeight: 1.25 }}>{selectedEntity.name}</h2>
+                            <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: theme.textMuted, lineHeight: 1.5 }}>{selectedEntity.description}</p>
+                            <div style={{ display: 'grid', gap: '6px' }}>
+                                {selectedEntity.president && (
+                                    <div style={{ padding: '7px 10px', background: darkMode ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderRadius: '8px', borderLeft: `3px solid ${category.color}` }}>
+                                        <div style={{ fontSize: '0.55rem', color: '#6B7280', textTransform: 'uppercase', marginBottom: '2px' }}>Dirigeant(e)</div>
+                                        <div style={{ fontSize: '0.75rem', fontWeight: '500' }}>{selectedEntity.president}</div>
+                                    </div>
+                                )}
+                                {selectedEntity.employees && (
+                                    <div style={{ padding: '7px 10px', background: darkMode ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderRadius: '8px' }}>
+                                        <div style={{ fontSize: '0.55rem', color: '#6B7280', textTransform: 'uppercase', marginBottom: '2px' }}>Effectif</div>
+                                        <div style={{ fontSize: '0.75rem' }}>{selectedEntity.employees}</div>
+                                    </div>
+                                )}
+                                {selectedEntity.year && (
+                                    <div style={{ padding: '7px 10px', background: darkMode ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderRadius: '8px' }}>
+                                        <div style={{ fontSize: '0.55rem', color: '#6B7280', textTransform: 'uppercase', marginBottom: '2px' }}>Création</div>
+                                        <div style={{ fontSize: '0.75rem' }}>{selectedEntity.year}</div>
+                                    </div>
+                                )}
+                                {selectedEntity.social && (
+                                    <div style={{ padding: '7px 10px', background: darkMode ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)', borderRadius: '8px' }}>
+                                        <div style={{ fontSize: '0.55rem', color: '#6B7280', textTransform: 'uppercase', marginBottom: '2px' }}>Réseaux</div>
+                                        <div style={{ fontSize: '0.75rem' }}>{selectedEntity.social}</div>
+                                    </div>
+                                )}
+                                {selectedEntity.note && (
+                                    <div style={{ padding: '7px 10px', background: `${category.color}15`, borderRadius: '8px', fontSize: '0.7rem', fontStyle: 'italic', color: theme.textMuted, borderLeft: `3px solid ${category.color}` }}>
+                                        💡 {selectedEntity.note}
+                                    </div>
+                                )}
+                                {selectedEntity.website && (
+                                    <a
+                                        href={selectedEntity.website}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '6px',
+                                            padding: '9px 12px',
+                                            background: `linear-gradient(135deg, ${category.color}, ${category.color}CC)`,
+                                            color: '#fff',
+                                            borderRadius: '8px',
+                                            textDecoration: 'none',
+                                            fontSize: '0.75rem',
+                                            fontWeight: '500',
+                                            marginTop: '4px'
+                                        }}
+                                    >🔗 Visiter le site</a>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })()}
+            </div>
+
+            <footer style={{ padding: '6px 16px', background: darkMode ? '#0A0A14' : '#E8EDF2', borderTop: `1px solid ${theme.line}`, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', fontSize: '0.6rem', color: theme.textMuted, flexShrink: 0, flexWrap: 'wrap', textAlign: 'center' }}>
+                <span>© <strong style={{ color: theme.text }}>{data.metadata.author}</strong></span>
+                <span>—</span>
+                <span>{data.metadata.date}</span>
+                <span className="desktop-only">—</span>
+                <span className="desktop-only">Tous droits réservés</span>
+            </footer>
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<IEMap />);
+    </script>
+</body>
 </html>
